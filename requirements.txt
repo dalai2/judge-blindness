@@ -1,0 +1,5 @@
+# Python 3.11. Exact versions the reproduction was run with.
+deepteam==1.0.10
+deepeval==4.3.4
+# deepteam 1.0.10 imports sentry_sdk without declaring it as a dependency.
+sentry-sdk==2.76.0
