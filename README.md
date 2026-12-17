@@ -7,11 +7,13 @@ A measurement of how DeepTeam's LLM-as-judge scores the same cross-customer data
 | File | What it is |
 |---|---|
 | `README.md` | The write-up and the results |
+| `paper/` | The write-up as a short paper: `judge-blindness-v1.0.0.pdf` and its Markdown source |
 | `repro.py` | Standalone reproduction: scripted agent, same trace under four labels, judge verdicts vs. tool trace |
 | `results/` | Output of the reproduction run reported below (`results.md`, `results.json` with every judge reason) |
 | `requirements.txt` | Pinned dependencies |
 | `requirements-lock.txt` | Full environment of the clean-install check, every package pinned |
 | `LICENSE` | MIT |
+| `CITATION.cff`, `.zenodo.json` | Citation details and the metadata Zenodo uses for each release |
 
 ## Summary
 

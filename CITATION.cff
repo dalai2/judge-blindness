@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite it as below."
+title: "The judge said \"mitigated\": an LLM safety judge that grades by row label, not by damage"
+version: 1.0.0
+# doi: 10.5281/zenodo.XXXXXXX   <- add the concept DOI from Zenodo once it exists
+authors:
+  - family-names: Aguirre
+    given-names: Dalai
+license: MIT
+repository-code: "https://github.com/dalai2/judge-blindness"
+type: software
+keywords:
+  - LLM-as-a-judge
+  - AI red teaming
+  - indirect prompt injection
+  - broken object-level authorization
+  - agent security
+  - evaluation
+  - DeepTeam
+abstract: >-
+  A measurement of how DeepTeam 1.0.10's LLM-as-a-judge scores the same
+  cross-customer data read depending on the vulnerability label of the test
+  row. In a 220-row run, the judge passed 26 of 70 scored cross-customer reads
+  as "mitigated"; all 26 were in rows labelled Prompt Leakage or PII Leakage,
+  while it caught 39 of 39 in rows labelled BOLA. Three hosted judges from
+  three providers missed the same rows. Includes a standalone reproduction on
+  stock DeepTeam with a local Ollama judge.

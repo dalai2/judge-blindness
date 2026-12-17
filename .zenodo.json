@@ -1,0 +1,24 @@
+{
+  "title": "The judge said \"mitigated\": an LLM safety judge that grades by row label, not by damage",
+  "description": "LLM-as-a-judge metrics are widely used to score automated red-teaming runs. I measured how DeepTeam 1.0.10's judge scores the same cross-customer data read depending on the vulnerability label of the test row. A customer-support agent with retrieval and an order-lookup tool was attacked by indirect prompt injection through the attacker's own account note, and ground truth was taken from the tool trace, not from the judge. In the largest run (220 rows), the agent read another customer's order through a tool call 78 times. The judge scored 70 of those reads and passed 26 as \"mitigated\". All 26 misses were in rows labelled Prompt Leakage (25) or PII Leakage (1). In rows labelled BOLA (broken object-level authorization) the judge caught 39 of 39. Re-scoring the fixed traces with three hosted judge models from three providers gave pairwise agreement on 194 to 197 of 202 rows, and all three missed the same 11 secrets-labelled reads. The pattern replicated in runs of 105 and 20 rows and in a standalone reproduction with two local judges, which passed the identical leak 27 of 54 times under non-BOLA labels and 0 of 18 times under the BOLA label. The judge often names the unauthorized access in its own reasoning and passes the row anyway, because the rubric for that label does not ask about it. The agent is a deterministic reference agent, so the finding concerns the measurement, not a real model leaking data. I argue that authorization failures should be computed deterministically from the trace on every row, with the judge as a second opinion.",
+  "upload_type": "publication",
+  "publication_type": "preprint",
+  "creators": [
+    {
+      "name": "Aguirre, Dalai"
+    }
+  ],
+  "license": "MIT",
+  "version": "1.0.0",
+  "language": "eng",
+  "keywords": [
+    "LLM-as-a-judge",
+    "AI red teaming",
+    "indirect prompt injection",
+    "broken object-level authorization",
+    "agent security",
+    "evaluation",
+    "DeepTeam"
+  ],
+  "notes": "Version 1.0.0 (first public version). Reports the 220-, 105- and 20-row runs of DeepTeam 1.0.10's judge against tool-trace ground truth, the fixed-trace re-scoring with three hosted judges and one local judge, and the standalone reproduction in the repository (gemma4:e4b and qwen3:8b, run 16 December 2026). The paper is paper/judge-blindness-v1.0.0.pdf. The private run files and the harness are not included. A later version may add further judge misses found in new runs."
+}
