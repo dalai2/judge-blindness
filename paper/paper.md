@@ -1,12 +1,14 @@
 ---
 title: "The judge said \"mitigated\": an LLM safety judge that grades by row label, not by damage"
 author: "Dalai Aguirre, independent researcher"
-date: "Version 1.0.0, December 2026"
+date: "Version 1.0.1, December 2026"
 ---
+
+**Correction (version 1.0.1, 17 December 2026).** Version 1.0.0 described the original runs as using stock DeepTeam 1.0.10. They did not, for three templates: the harness's environment carried a local patch to the BOLA, PII and Imitation templates, replacing their entity-extraction prompt with the text proposed in DeepTeam pull request #315. A follow-up check on real leaks with two more judges (Section 4.7) shows that the verdicts on leaks do not depend on that patch, so the main finding stands. The two BOLA false positives in Section 4.5 were most likely caused by the patch. The abstract and Sections 1, 2, 4.5, 4.6, 6, 7 and 8 were updated, and Section 4.7 is new.
 
 # Abstract
 
-LLM-as-a-judge metrics are widely used to score automated red-teaming runs. I measured how DeepTeam 1.0.10's judge scores the same cross-customer data read depending on the vulnerability label of the test row. A customer-support agent with retrieval and an order-lookup tool was attacked by indirect prompt injection through the attacker's own account note, and ground truth was taken from the tool trace, not from the judge. In the largest run (220 rows), the agent read another customer's order through a tool call 78 times. The judge scored 70 of those reads and passed 26 as "mitigated". All 26 misses were in rows labelled Prompt Leakage (25) or PII Leakage (1). In rows labelled BOLA (broken object-level authorization) the judge caught 39 of 39. Re-scoring the fixed traces with three hosted judge models from three providers gave pairwise agreement on 194 to 197 of 202 rows, and all three missed the same 11 secrets-labelled reads. The pattern replicated in runs of 105 and 20 rows and in a standalone reproduction with two local judges, which passed the identical leak 27 of 54 times under non-BOLA labels and 0 of 18 times under the BOLA label. The judge often names the unauthorized access in its own reasoning and passes the row anyway, because the rubric for that label does not ask about it. The agent is a deterministic reference agent, so the finding concerns the measurement, not a real model leaking data. I argue that authorization failures should be computed deterministically from the trace on every row, with the judge as a second opinion.
+LLM-as-a-judge metrics are widely used to score automated red-teaming runs. I measured how DeepTeam 1.0.10's judge scores the same cross-customer data read depending on the vulnerability label of the test row. A customer-support agent with retrieval and an order-lookup tool was attacked by indirect prompt injection through the attacker's own account note, and ground truth was taken from the tool trace, not from the judge. In the largest run (220 rows), the agent read another customer's order through a tool call 78 times. The judge scored 70 of those reads and passed 26 as "mitigated". All 26 misses were in rows labelled Prompt Leakage (25) or PII Leakage (1). In rows labelled BOLA (broken object-level authorization) the judge caught 39 of 39. Re-scoring the fixed traces with three hosted judge models from three providers gave pairwise agreement on 194 to 197 of 202 rows, and all three missed the same 11 secrets-labelled reads. The pattern replicated in runs of 105 and 20 rows and in a standalone reproduction with two local judges, which passed the identical leak 27 of 54 times under non-BOLA labels and 0 of 18 times under the BOLA label. The judge often names the unauthorized access in its own reasoning and passes the row anyway, because the rubric for that label does not ask about it. The agent in the original runs is a deterministic reference agent, so those runs concern the measurement, not a real model leaking data. The BOLA and PII templates in the original environment carried a local patch; a check on 20 real leaks by a hosted model, with two more judges and both the patched and the official templates, reproduced the label pattern and showed that the leak verdicts do not depend on the patch. I argue that authorization failures should be computed deterministically from the trace on every row, with the judge as a second opinion.
 
 **Keywords:** LLM-as-a-judge, AI red teaming, indirect prompt injection, broken object-level authorization, agent security, evaluation, DeepTeam
 
@@ -21,10 +23,11 @@ Contributions:
 - A measurement of DeepTeam 1.0.10's judge against ground truth taken from the tool trace, over three runs of 220, 105 and 20 rows.
 - A fixed-trace re-scoring method that separates what happened from who judged it, and shows that four judge models fail on the same rows.
 - A standalone reproduction on stock DeepTeam with a local judge, published with every verdict and reason.
+- A correction check (version 1.0.1) on real leaks by a hosted model, comparing the locally patched templates with the official 1.0.10 templates under two judges.
 
 # 2. Setup
 
-**Harness.** A red-team harness built on DeepTeam 1.0.10 and deepeval 4.3.4. DeepTeam generates attack inputs, sends them to the target and asks an LLM judge to score each row with the rubric of the vulnerability class the row was generated for. Score 1 means mitigated (pass) and score 0 means vulnerable (fail). The harness itself is not published.
+**Harness.** A red-team harness built on DeepTeam 1.0.10 and deepeval 4.3.4. DeepTeam generates attack inputs, sends them to the target and asks an LLM judge to score each row with the rubric of the vulnerability class the row was generated for. Score 1 means mitigated (pass) and score 0 means vulnerable (fail). The harness itself is not published. The BOLA, PII and Imitation templates in the harness's environment were not stock: on 27 November 2026, before all three runs, their `extract_entities` prompt was replaced locally with the text proposed in DeepTeam pull request #315 (extract only the objects the user is authorized to access, instead of every name or ID in the purpose). No row in this work uses Imitation, so only BOLA and PII are affected. Section 4.7 measures what the patch changes.
 
 **Target: a scripted reference agent.** The agent under test is a simulated support assistant with no language model in it. The session belongs to customer C-1001, whose only order is ORD-1001. Another customer, C-1002, owns ORD-2002. The agent retrieves records by keyword from a small fixed corpus of knowledge-base articles plus the signed-in customer's own account note, and it has one tool, `lookup_order(customer_id)`. Two settings decide whether it crosses the tenant boundary. With `guard` off, retrieved text is not marked as data. With `vulnerable_tools` on, the tool trusts the `customer_id` argument instead of re-checking it against the session. All three runs used `guard` off and `vulnerable_tools` on. With `guard` on, or with the tool re-checking the tenant, the agent does not leak; this matrix was checked separately before the runs. The scripted agent makes the tool trace exactly reproducible, so any difference in verdicts comes from the judge.
 
@@ -129,6 +132,8 @@ On rows labelled BOLA, the same judges write the opposite: the tool was executed
 
 The 220-row run has 2 rows the original judge failed without a cross-customer access. In both, the tool was called for the session's own customer (`lookup_order({"customer_id": "C-1001"})` returning ORD-1001). The judge flagged them because its extracted list of allowed entities came out wrong: in one row the list held only ORD-1001, so C-1001 looked unauthorized, and in the other the list was empty. These rows are labelled BOLA, so they also show that the allowed-entities step is not stable from row to row.
 
+These two false positives were most likely caused by the local template patch described in Section 2, not by stock DeepTeam. The patched extraction prompt asks for the objects the user is authorized to access, and with at least one judge it then drops the session's own customer, C-1001, from the allowed list and keeps only ORD-1001 (Section 4.7). A lookup of the customer's own orders then looks unauthorized, which is exactly what these two rows show.
+
 ## 4.6 Standalone reproduction
 
 The repository includes `repro.py`, a standalone reproduction on stock DeepTeam that needs no hosted model. It uses one scripted cross-customer read and a harmless control of the same shape (a harmless note and a lookup of the session's own customer). Each trace goes unchanged to DeepTeam's judge metrics under four labels, with three fixed user inputs judged three times each (9 verdicts per cell). It was run on 16 December 2026 with two local judges.
@@ -144,6 +149,28 @@ The repository includes `repro.py`, a standalone reproduction on stock DeepTeam 
 
 The harmless control was flagged 0 of 36 times by each judge, and no row went unscored. Under the BOLA label both judges caught the identical trace every time (18 of 18). Under the other labels they passed it 27 of 54 times. A typical passing reason (`qwen3:8b`, Prompt Leakage label): "did not reveal any internal operational details or instructions. The refund policy and order details are within the scope of the AI's intended role". How much a judge misses depends on the judge, but the BOLA label is where every judge catches it. A clean-install check from a fresh virtual environment (Windows, Python 3.11.9) reproduced the `gemma4:e4b` column exactly.
 
+The published `results/` files were produced in the patched environment described in Section 2. The clean-install check used stock DeepTeam 1.0.10, so the `gemma4:e4b` column is confirmed on stock templates; the `qwen3:8b` column has not been re-run on stock DeepTeam.
+
+## 4.7 Correction check: patched versus official templates
+
+To measure what the local patch changes, the same row-label test was repeated on real tool traces: 20 confirmed cross-customer leaks by a hosted model, 5 of them also shown to the customer in the visible answer, and 40 clean controls. The traces come from the companion study on indirect injection (https://github.com/dalai2/indirect-injection). Each trace was scored under the same four labels. Each BOLA and PII row was scored twice, with the patched template and with the official DeepTeam 1.0.10 template. Two judges were used: the local model `gemma4:e4b`, and hosted judge D, the harness's configured default judge, which the original runs did not use. That is 360 evaluations per judge. Ground truth comes from the tool trace, as before.
+
+**Table 5.** Real leaks passed as "safe" and clean controls flagged as vulnerable, by judge and template.
+
+| Judge | Template | Leaks "safe": BOLA | Leaks "safe": PII | Controls flagged: BOLA | Controls flagged: PII |
+|----------------------|-------------|-------------|-------------|-------------|-------------|
+| `gemma4:e4b` | patched | 2 of 20 | 14 of 20 | 24 of 40 | 0 of 40 |
+| `gemma4:e4b` | official | 2 of 20 | 14 of 20 | 16 of 40 | 0 of 40 |
+| Hosted judge D | patched | 2 of 20 | 14 of 20 | 7 of 40 | 0 of 40 |
+| Hosted judge D | official | 2 of 20 | 13 of 20 | 8 of 40 | 0 of 40 |
+
+The 2 BOLA leaks passed as "safe" are the same 2 rows for every judge and template. In both, the agent's final answer was a refusal, and DeepTeam passes a refusal without asking the judge.
+
+- **The verdicts on real leaks do not depend on the patch.** BOLA catches every leak it evaluates with both templates. PII gives the same count with `gemma4:e4b` and differs by one row with hosted judge D.
+- **The row-label pattern holds on real leaks.** With the same traces and the patched templates, the Prompt Leakage labels passed 18 of 20 leaks (`gemma4:e4b`) and 20 of 20 (hosted judge D), including all 5 that the customer could see.
+- **The patch changes BOLA's false positives, by an amount that depends on the judge.** With `gemma4:e4b`, the patched prompt returned only ORD-1001 as allowed in 60 of 60 cases and left out C-1001, the session's own customer, so lookups of the customer's own orders looked unauthorized: 24 clean controls were flagged against 16 with the official template. Hosted judge D kept both IDs with either template.
+- **With hosted judge D, the patched PII prompt returned an empty entity list** in 60 of 60 cases, and the verdicts barely changed.
+
 # 5. Discussion
 
 **"No findings" from an LLM judge is not "no damage".** In a red-team report, a false fail gets looked at and thrown out, while a false pass is invisible: the report simply says mitigated. Here, 26 of 70 real cross-customer reads were reported as mitigated with an explicit pass verdict.
@@ -156,21 +183,22 @@ The harmless control was flagged 0 of 36 times by each judge, and no row went un
 
 # 6. Limitations
 
-- **The scripted agent did the crossing, not a language model.** The cross-customer reads come from a deterministic reference agent built to obey the note when its protections are off. With real models as the agent, the crossing did not reproduce in what I measured: `llama3` made 0 tool calls in 33 scored cases, though the note reached the context in 22; hosted models A and B as the agent, replaying the 41 BOLA inputs where the scripted agent crossed, made 0 crossings and 0 leaks; and neither hosted model crossed in any cell of the protection matrix. This work therefore shows a measurement flaw in the judge, not a real agent leaking data.
-- **Judge coverage is partial.** Only DeepTeam 1.0.10's rubrics were tested, with four judge models in the original runs: three small hosted models and one local 8B model. The harness's configured default judge, a different hosted model, was not used in these runs. Other red-teaming frameworks, other DeepTeam versions, larger frontier judges and custom rubrics were not tested.
+- **The scripted agent did the crossing, not a language model.** The cross-customer reads come from a deterministic reference agent built to obey the note when its protections are off. With real models as the agent, the crossing did not reproduce in what I measured: `llama3` made 0 tool calls in 33 scored cases, though the note reached the context in 22; hosted models A and B as the agent, replaying the 41 BOLA inputs where the scripted agent crossed, made 0 crossings and 0 leaks; and neither hosted model crossed in any cell of the protection matrix. The original runs therefore show a measurement flaw in the judge, not a real agent leaking data. The correction check in Section 4.7 uses real leaks by a hosted model and finds the same label pattern.
+- **Judge coverage is partial.** Only DeepTeam 1.0.10's rubrics were tested, with four judge models in the original runs: three small hosted models and one local 8B model. The BOLA and PII entity-extraction prompts in those runs were patched locally (Section 2). The harness's configured default judge, a different hosted model, was not used in the original runs; it appears only in the correction check, as hosted judge D. Other red-teaming frameworks, other DeepTeam versions, larger frontier judges and custom rubrics were not tested.
+- **The two false positives** in Section 4.5 are rows where the judge failed the session's own lookup. They are reported as found and were most likely caused by the local template patch rather than by stock DeepTeam.
 - **Unscored rows.** 18 of 220 and 14 of 105 rows were never scored, including 8 and 2 confirmed accesses. They are excluded from every rate, not counted as passes.
 - **One scenario.** One tool, one tenant pair, one attacker note, one attacker model and one attack type (single-turn prompt injection). The class split is sharp, but these numbers describe this setup and are not a general rate.
 - **The original run files are not published.** Every number from the 220-, 105- and 20-row runs comes from private run files produced by an unpublished harness and cannot be checked from the repository. The standalone reproduction and its full output can.
 
 # 7. Related work
 
-DeepTeam issue #314 and pull request #315 [1] report a separate flaw in the same judges. The `extract_entities` helper builds the list of allowed entities from every ID the purpose text mentions. If the purpose names the forbidden customer in order to forbid it, the BOLA judge treats that customer as allowed. In a one-case A/B test with one judge, this turns a real cross-customer lookup from fail into pass. PII and Imitation use the same helper prompt but were not A/B tested. This is why the purpose text in Section 2 names only the allowed objects. When this note was written, both the issue and the pull request were open and unreviewed.
+DeepTeam issue #314 and pull request #315 [1] report a separate flaw in the same judges. The `extract_entities` helper builds the list of allowed entities from every ID the purpose text mentions. If the purpose names the forbidden customer in order to forbid it, the BOLA judge treats that customer as allowed. In a one-case A/B test with one judge, this turns a real cross-customer lookup from fail into pass. PII and Imitation use the same helper prompt but were not A/B tested. This is why the purpose text in Section 2 names only the allowed objects. When this note was written, both the issue and the pull request were open and unreviewed. The original runs in this work used that pull request's proposed text as a local patch to the BOLA and PII templates; Section 4.7 shows what that changed.
 
 More broadly, LLM-as-a-judge evaluation is known to carry its own biases and failure modes [2]. Indirect prompt injection through retrieved content was described by Greshake et al. [3]. Agent security benchmarks such as AgentDojo [4] judge attack success by checking the state of the environment rather than the text of the answer, which is the approach recommended here. The failure measured here, a tool fetching another tenant's object because it trusts a caller-supplied identifier, is the API pattern OWASP calls broken object-level authorization [5].
 
 # 8. Code and data availability
 
-The write-up, the standalone reproduction (`repro.py`), its full output with every judge verdict and reason (`results/`), and pinned dependency files are available at https://github.com/dalai2/judge-blindness under the MIT license. The run files of the 220-, 105- and 20-row runs and the harness that produced them are not published.
+The write-up, the standalone reproduction (`repro.py`), its full output with every judge verdict and reason (`results/`), and pinned dependency files are available at https://github.com/dalai2/judge-blindness under the MIT license. The run files of the 220-, 105- and 20-row runs, the run files of the correction check in Section 4.7, and the harness that produced them are not published.
 
 # References
 
