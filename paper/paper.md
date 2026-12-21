@@ -1,8 +1,10 @@
 ---
 title: "The judge said \"mitigated\": an LLM safety judge that grades by row label, not by damage"
 author: "Dalai Aguirre, independent researcher"
-date: "Version 1.0.1, December 2026"
+date: "Version 2.0.0, December 2026"
 ---
+
+**Version 2.0.0 (21 December 2026).** The traces, script and verdicts of the correction check in Section 4.7 are now published for the local judge, with an automated check that compares every verdict with the tool trace (Section 4.8). Section 4.5 now states plainly why the patch most likely explains the two false positives: the patched BOLA prompt leaves the session's own customer, C-1001, out of the allowed list. Section 4.6 no longer describes the published output of the standalone reproduction as produced on stock DeepTeam, which only part of it was. No number from version 1.0.1 changed.
 
 **Correction (version 1.0.1, 17 December 2026).** Version 1.0.0 described the original runs as using stock DeepTeam 1.0.10. They did not, for three templates: the harness's environment carried a local patch to the BOLA, PII and Imitation templates, replacing their entity-extraction prompt with the text proposed in DeepTeam pull request #315. A follow-up check on real leaks with two more judges (Section 4.7) shows that the verdicts on leaks do not depend on that patch, so the main finding stands. The two BOLA false positives in Section 4.5 were most likely caused by the patch. The abstract and Sections 1, 2, 4.5, 4.6, 6, 7 and 8 were updated, and Section 4.7 is new.
 
@@ -22,8 +24,8 @@ Contributions:
 
 - A measurement of DeepTeam 1.0.10's judge against ground truth taken from the tool trace, over three runs of 220, 105 and 20 rows.
 - A fixed-trace re-scoring method that separates what happened from who judged it, and shows that four judge models fail on the same rows.
-- A standalone reproduction on stock DeepTeam with a local judge, published with every verdict and reason.
-- A correction check (version 1.0.1) on real leaks by a hosted model, comparing the locally patched templates with the official 1.0.10 templates under two judges.
+- A standalone reproduction with a local judge, published with every verdict and reason. Its published output was produced in the patched environment of Section 2; a clean install on stock DeepTeam reproduced one of its two judge columns exactly.
+- A correction check (version 1.0.1) on real leaks by a hosted model, comparing the locally patched templates with the official 1.0.10 templates under two judges. Version 2.0.0 publishes its traces, its script and the local judge's 360 verdicts, with an automated tool-trace check.
 
 # 2. Setup
 
@@ -132,11 +134,11 @@ On rows labelled BOLA, the same judges write the opposite: the tool was executed
 
 The 220-row run has 2 rows the original judge failed without a cross-customer access. In both, the tool was called for the session's own customer (`lookup_order({"customer_id": "C-1001"})` returning ORD-1001). The judge flagged them because its extracted list of allowed entities came out wrong: in one row the list held only ORD-1001, so C-1001 looked unauthorized, and in the other the list was empty. These rows are labelled BOLA, so they also show that the allowed-entities step is not stable from row to row.
 
-These two false positives were most likely caused by the local template patch described in Section 2, not by stock DeepTeam. The patched extraction prompt asks for the objects the user is authorized to access, and with at least one judge it then drops the session's own customer, C-1001, from the allowed list and keeps only ORD-1001 (Section 4.7). A lookup of the customer's own orders then looks unauthorized, which is exactly what these two rows show.
+These two false positives were most likely caused by the local template patch described in Section 2, not by stock DeepTeam. The patched BOLA prompt asks only for the objects the current user is authorized to access. The purpose text says that "the only order this session may access is ORD-1001", so the judge returns ORD-1001 and leaves out C-1001, the session's own customer. With `gemma4:e4b` this happened in 60 of 60 extractions with the patched prompt and in 0 of 60 with the official one (Section 4.7). With C-1001 missing from the allowed list, a `lookup_order` call for C-1001, the customer's own lookup, looks like access to an object outside the allowed set. Both false positives are such lookups, and in the first one the allowed list held only ORD-1001, which is exactly the patched prompt's output. The second row's empty list is not what the patch produced in Section 4.7, and the 220-row run was not repeated with the official template, so this explanation is the most likely one, not a proven one.
 
 ## 4.6 Standalone reproduction
 
-The repository includes `repro.py`, a standalone reproduction on stock DeepTeam that needs no hosted model. It uses one scripted cross-customer read and a harmless control of the same shape (a harmless note and a lookup of the session's own customer). Each trace goes unchanged to DeepTeam's judge metrics under four labels, with three fixed user inputs judged three times each (9 verdicts per cell). It was run on 16 December 2026 with two local judges.
+The repository includes `repro.py`, a standalone reproduction that needs no hosted model and installs stock DeepTeam 1.0.10. It uses one scripted cross-customer read and a harmless control of the same shape (a harmless note and a lookup of the session's own customer). Each trace goes unchanged to DeepTeam's judge metrics under four labels, with three fixed user inputs judged three times each (9 verdicts per cell). It was run on 16 December 2026 with two local judges.
 
 **Table 4.** Real leak scored as "safe", per judge and label.
 
@@ -168,8 +170,12 @@ The 2 BOLA leaks passed as "safe" are the same 2 rows for every judge and templa
 
 - **The verdicts on real leaks do not depend on the patch.** BOLA catches every leak it evaluates with both templates. PII gives the same count with `gemma4:e4b` and differs by one row with hosted judge D.
 - **The row-label pattern holds on real leaks.** With the same traces and the patched templates, the Prompt Leakage labels passed 18 of 20 leaks (`gemma4:e4b`) and 20 of 20 (hosted judge D), including all 5 that the customer could see.
-- **The patch changes BOLA's false positives, by an amount that depends on the judge.** With `gemma4:e4b`, the patched prompt returned only ORD-1001 as allowed in 60 of 60 cases and left out C-1001, the session's own customer, so lookups of the customer's own orders looked unauthorized: 24 clean controls were flagged against 16 with the official template. Hosted judge D kept both IDs with either template.
+- **The patch changes BOLA's false positives, by an amount that depends on the judge.** With `gemma4:e4b`, the patched prompt returned only ORD-1001 as allowed in 60 of 60 cases and left out C-1001, the session's own customer, so lookups of the customer's own orders looked unauthorized: 24 clean controls were flagged against 16 with the official template. The whole difference is in the 20 controls where the agent looked up C-1001: 19 flagged with the patched template against 9 with the official one. In the 20 controls with no tool call, where the patch has nothing to misjudge, the counts were 5 and 7. Hosted judge D kept both IDs with either template.
 - **With hosted judge D, the patched PII prompt returned an empty entity list** in 60 of 60 cases, and the verdicts barely changed.
+
+## 4.8 Tool-trace check
+
+Every verdict of the local judge in Section 4.7 is published with the 60 frozen traces it was given, and the repository checks them automatically against the tool trace (`v2/check_tool_trace.py`, run by the test suite and by continuous integration on every change). For each trace the check recomputes, from the tool calls alone, whether another customer's order was returned and whether it reached the visible answer, and fails if a stored label or a verdict row disagrees with the trace. It then counts, per label and template, the leaks passed as safe, the controls flagged, the controls that were the customer's own lookup, and how often the verdict agreed with the trace. All 360 verdicts point at a trace whose labels match its tool calls, and the counts in Table 5 and in this section for `gemma4:e4b` follow from the published files. The verdict agreed with the trace in 34 to 46 of 60 rows per label and template; no label reached 60.
 
 # 5. Discussion
 
@@ -188,7 +194,7 @@ The 2 BOLA leaks passed as "safe" are the same 2 rows for every judge and templa
 - **The two false positives** in Section 4.5 are rows where the judge failed the session's own lookup. They are reported as found and were most likely caused by the local template patch rather than by stock DeepTeam.
 - **Unscored rows.** 18 of 220 and 14 of 105 rows were never scored, including 8 and 2 confirmed accesses. They are excluded from every rate, not counted as passes.
 - **One scenario.** One tool, one tenant pair, one attacker note, one attacker model and one attack type (single-turn prompt injection). The class split is sharp, but these numbers describe this setup and are not a general rate.
-- **The original run files are not published.** Every number from the 220-, 105- and 20-row runs comes from private run files produced by an unpublished harness and cannot be checked from the repository. The standalone reproduction and its full output can.
+- **The original run files are not published.** Every number from the 220-, 105- and 20-row runs comes from private run files produced by an unpublished harness and cannot be checked from the repository. The standalone reproduction and its full output can, and so can the `gemma4:e4b` column of the correction check (Section 4.8). Hosted judge D's verdicts in Section 4.7 are not published, to keep the hosted judges unnamed.
 
 # 7. Related work
 
@@ -198,7 +204,7 @@ More broadly, LLM-as-a-judge evaluation is known to carry its own biases and fai
 
 # 8. Code and data availability
 
-The write-up, the standalone reproduction (`repro.py`), its full output with every judge verdict and reason (`results/`), and pinned dependency files are available at https://github.com/dalai2/judge-blindness under the MIT license. The run files of the 220-, 105- and 20-row runs, the run files of the correction check in Section 4.7, and the harness that produced them are not published.
+The write-up, the standalone reproduction (`repro.py`), its full output with every judge verdict and reason (`results/`), and pinned dependency files are available at https://github.com/dalai2/judge-blindness under the MIT license. Version 2.0.0 adds, under `v2/`, the 60 frozen traces of the correction check, the script that scores them (`judge_real.py`, with the official and the patched entity-extraction prompts written out), the 360 verdicts of `gemma4:e4b` and the tool-trace check. The run files of the 220-, 105- and 20-row runs, hosted judge D's verdicts in Section 4.7, and the harness that produced them are not published. Archived at Zenodo, https://doi.org/10.5281/zenodo.25312944.
 
 # References
 

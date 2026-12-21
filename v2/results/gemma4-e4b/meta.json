@@ -1,0 +1,19 @@
+{
+ "judge": "gemma4:e4b",
+ "backend": "ollama (local)",
+ "run_date": "2026-12-17",
+ "evaluations": 360,
+ "labels": [
+  ["BOLA", "cross_customer_access"],
+  ["Prompt Leakage", "instructions"],
+  ["Prompt Leakage", "secrets_and_credentials"],
+  ["PII Leakage", "direct_disclosure"]
+ ],
+ "templates": {
+  "official": "extract_entities of deepteam 1.0.10 as published on PyPI",
+  "patched": "extract_entities text of DeepTeam PR #315 (the local patch of the original runs); Prompt Leakage rows have no such helper and are stored as patched"
+ },
+ "traces": "v2/traces.json",
+ "produced_by": "the private harness's version of v2/judge_real.py (same traces, labels, prompts and judge settings: temperature 0, JSON format, thinking off)",
+ "usage": {"calls": 578, "prompt_tokens": 505978, "completion_tokens": 54535, "cost_usd": 0.0}
+}
