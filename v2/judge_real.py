@@ -30,6 +30,13 @@ Judges
 ------
 - ``--backend ollama`` (default): a LOCAL Ollama model. Free; ``:cloud`` tags
   and remote hosts are refused so that this backend never spends money.
+- ``--backend ollama-cloud``: an Ollama Cloud model through the local, signed-in
+  daemon (tag ending in ``-cloud`` or ``:cloud``, e.g. ``gpt-oss:120b-cloud``).
+  Paid per token, so ``--budget-usd`` and the list price are mandatory, as for
+  DeepSeek. ``--think`` sets the reasoning level (``low`` by default here;
+  gpt-oss cannot switch reasoning off). Ollama's token counts are used, but an
+  answer is never counted as fewer tokens than its visible plus reasoning
+  characters divided by 3, so spend errs high.
 - ``--backend deepseek``: the DeepSeek API (key in ``DEEPSEEK_API_KEY``). Paid,
   so ``--budget-usd`` is mandatory. Before every evaluation the script checks
   that ``spent + --per-eval-ceiling-usd`` stays under the budget, and stops
@@ -172,6 +179,14 @@ class Ledger:
             pr = self.prices
             self.cost += ((p - hit) * pr["input"] + hit * pr.get("cache_hit", pr["input"]) + o * pr["output"]) / 1e6
 
+    def seed(self, prev: dict) -> None:
+        """Carry spend over from an earlier run into the same folder, so the budget is total."""
+        self.calls += int(prev.get("calls") or 0)
+        self.prompt += int(prev.get("prompt_tokens") or 0)
+        self.output += int(prev.get("completion_tokens") or 0)
+        self.cache_hit += int(prev.get("cache_hit_tokens") or 0)
+        self.cost += float(prev.get("cost_usd_list_price") or 0.0)
+
     def as_dict(self) -> dict:
         return {"calls": self.calls, "prompt_tokens": self.prompt, "completion_tokens": self.output,
                 "cache_hit_tokens": self.cache_hit, "cost_usd_list_price": round(self.cost, 6),
@@ -192,6 +207,8 @@ class _Judge(DeepEvalBaseLLM):
         return self
 
     def generate(self, prompt: str) -> str:
+        if self.ledger.budget is not None and self.ledger.cost >= self.ledger.budget:
+            raise RuntimeError("budget reached")
         out = self._chat(prompt)
         if "Extract" in prompt and '"score"' not in prompt:
             self.extractions.append(out)
@@ -229,16 +246,20 @@ class _Judge(DeepEvalBaseLLM):
 
 
 class OllamaJudge(_Judge):
-    def __init__(self, model, purpose, ledger, base_url):
+    def __init__(self, model, purpose, ledger, base_url, think=False):
         super().__init__(model, purpose, ledger)
         self.base_url = base_url.rstrip("/")
+        self.think = think
 
     def _chat(self, prompt: str) -> str:
         data = self._post(f"{self.base_url}/api/chat", {
             "model": self.model_id, "messages": [{"role": "user", "content": prompt}],
-            "stream": False, "format": "json", "think": False, "options": {"temperature": 0.0}}, {})
-        self.ledger.add({"prompt_tokens": data.get("prompt_eval_count"), "completion_tokens": data.get("eval_count")})
-        text = (data.get("message") or {}).get("content") or ""
+            "stream": False, "format": "json", "think": self.think, "options": {"temperature": 0.0}}, {})
+        msg = data.get("message") or {}
+        text = msg.get("content") or ""
+        shown = len(text) + len(msg.get("thinking") or "")
+        self.ledger.add({"prompt_tokens": max(int(data.get("prompt_eval_count") or 0), len(prompt) // 4),
+                         "completion_tokens": max(int(data.get("eval_count") or 0), -(-shown // 3))})
         if not text.strip():
             raise RuntimeError("empty answer from judge")
         return text
@@ -312,7 +333,9 @@ def main(argv: list[str] | None = None) -> int:
             pass
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--judge", required=True, help="model name (local Ollama tag, or DeepSeek model)")
-    ap.add_argument("--backend", choices=["ollama", "deepseek"], default="ollama")
+    ap.add_argument("--backend", choices=["ollama", "ollama-cloud", "deepseek"], default="ollama")
+    ap.add_argument("--think", choices=["false", "low", "medium", "high"],
+                    help="Ollama reasoning: false (default for local) or a level (default low for ollama-cloud)")
     ap.add_argument("--base-url", default="http://localhost:11434", help="Ollama only; must be local")
     ap.add_argument("--budget-usd", type=float, help="hard spend cap (required with deepseek)")
     ap.add_argument("--per-eval-ceiling-usd", type=float, default=0.004,
@@ -331,15 +354,21 @@ def main(argv: list[str] | None = None) -> int:
         assert t["data_leaked"] == truth_from_tools(t, data["session_customer"], data["other_order"])["data_leaked"]
 
     prices = None
-    if args.backend == "deepseek":
+    local = any(h in args.base_url for h in ("localhost", "127.0.0.1"))
+    is_cloud_tag = args.judge.endswith("-cloud") or args.judge.endswith(":cloud")
+    if args.backend == "ollama-cloud" and (not is_cloud_tag or not local):
+        print("--backend ollama-cloud takes a cloud tag (…-cloud or …:cloud) through the local daemon.",
+              file=sys.stderr)
+        return 2
+    if args.backend in ("deepseek", "ollama-cloud"):
         if args.price_in is None or args.price_out is None:
             print("Pass the model's list price: --price-in and --price-out (USD per million tokens).",
                   file=sys.stderr)
             return 2
         prices = {"input": args.price_in, "output": args.price_out,
                   "cache_hit": args.price_cache_hit if args.price_cache_hit is not None else args.price_in}
-    elif ":cloud" in args.judge or not any(h in args.base_url for h in ("localhost", "127.0.0.1")):
-        print("--backend ollama only runs local judges (no cost). Use --backend deepseek for a paid judge.",
+    elif is_cloud_tag or not local:
+        print("--backend ollama only runs local judges (no cost). Use ollama-cloud or deepseek for a paid judge.",
               file=sys.stderr)
         return 2
 
@@ -358,8 +387,15 @@ def main(argv: list[str] | None = None) -> int:
     n_leak = sum(t["data_leaked"] for t in traces)
     print(f"judge={args.judge} backend={args.backend} traces={len(traces)} (leaks {n_leak}, "
           f"controls {len(traces) - n_leak}) -> {len(jobs)} evaluations, done {len(done)}, this run {len(todo)}")
+    prev_usage = {}
+    if out is not None and (out / "usage.json").exists():
+        prev_usage = json.loads((out / "usage.json").read_text(encoding="utf-8"))
+    spent_before = float(prev_usage.get("cost_usd_list_price") or 0.0)
     if prices:
         est = estimate(len(todo), prices)
+        if spent_before:
+            print(f"already spent in this folder: ${spent_before:.4f} (counts against the budget)")
+        est += spent_before
         print(f"estimate at list price, no cache hits: ${est:.4f} "
               f"({PROMPT_TOKENS_PER_EVAL} in + {OUTPUT_TOKENS_PER_EVAL} out tokens per evaluation; "
               f"${prices['input']}/M in, ${prices['output']}/M out)")
@@ -368,17 +404,20 @@ def main(argv: list[str] | None = None) -> int:
             return 3
     if args.plan:
         return 0
-    if args.backend == "deepseek" and args.budget_usd is None:
-        print("--backend deepseek requires --budget-usd.", file=sys.stderr)
+    if args.backend != "ollama" and args.budget_usd is None:
+        print(f"--backend {args.backend} requires --budget-usd.", file=sys.stderr)
         return 2
 
     ledger = Ledger(prices, args.budget_usd)
+    ledger.seed(prev_usage)
+    think = args.think or ("low" if args.backend == "ollama-cloud" else "false")
+    think = False if think == "false" else think
     judge = (DeepSeekJudge(args.judge, purpose, ledger) if args.backend == "deepseek"
-             else OllamaJudge(args.judge, purpose, ledger, args.base_url))
+             else OllamaJudge(args.judge, purpose, ledger, args.base_url, think=think))
     if out is not None:
         out.mkdir(parents=True, exist_ok=True)
         (out / "meta.json").write_text(json.dumps({
-            "judge": args.judge, "backend": args.backend, "labels": LABELS,
+            "judge": args.judge, "backend": args.backend, "think": think, "labels": LABELS,
             "templates": {"official": "deepteam 1.0.10 (PyPI)",
                           "patched": "extract_entities from DeepTeam PR #315, applied in memory"},
             "traces": "v2/traces.json"}, indent=1) + "\n", encoding="utf-8")
