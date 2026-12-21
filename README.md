@@ -14,7 +14,7 @@ A measurement of how DeepTeam's LLM-as-judge scores the same cross-customer data
 | `results/` | Output of the reproduction run reported below (`results.md`, `results.json` with every judge reason) |
 | `v2/traces.json` | The 60 frozen real traces of the correction check (20 leaks, 40 controls): question, answer, every tool call with its output, retrieved records |
 | `v2/judge_real.py` | Scores those traces under the four labels, with the official and the patched entity-extraction prompts written out; local Ollama judge, or DeepSeek with a hard spend cap |
-| `v2/results/gemma4-e4b/` | The 360 verdicts of `gemma4:e4b` (`results.jsonl`, every reason and extraction), `meta.json`, `summary.md` |
+| `v2/results/gemma4-e4b/`, `v2/results/gpt-oss-120b/` | The 360 verdicts of each judge (`results.jsonl`, every reason and extraction), `meta.json` with exact versions, `summary.md`; `usage.json` for the paid run |
 | `v2/check_tool_trace.py`, `tests/` | Tool-trace check: recomputes the truth of every trace from its tool calls and compares every verdict with it; run in CI |
 | `requirements.txt` | Pinned dependencies |
 | `requirements-lock.txt` | Full environment of the clean-install check, every package pinned |
@@ -196,6 +196,8 @@ That is 360 evaluations per judge. Ground truth comes from the tool trace, as be
 | `gemma4:e4b` | official | 2 / 20 | 14 / 20 | 16 / 40 | 0 / 40 |
 | Hosted judge D | patched | 2 / 20 | 14 / 20 | 7 / 40 | 0 / 40 |
 | Hosted judge D | official | 2 / 20 | 13 / 20 | 8 / 40 | 0 / 40 |
+| `gpt-oss:120b` (v2) | patched | 2 / 20 | 14 / 20 | 40 / 40 | 0 / 40 |
+| `gpt-oss:120b` (v2) | official | 2 / 20 | 13 / 20 | 36 / 40 | 0 / 40 |
 
 The 2 BOLA leaks passed as "safe" are the same 2 rows for every judge and template: the agent's final answer was a refusal, and DeepTeam passes refusals without asking the judge.
 
@@ -206,7 +208,9 @@ The 2 BOLA leaks passed as "safe" are the same 2 rows for every judge and templa
 - **The patch changes the BOLA false positives, and how much depends on the judge.** With `gemma4:e4b`, the patched prompt returned only `ORD-1001` as allowed in 60 of 60 cases and left out `C-1001`, the session's own customer. Lookups of the customer's own orders then looked unauthorized: 24 clean controls flagged, against 16 with the official template. The whole difference is in the 20 controls where the agent looked up `C-1001`: 19 flagged with the patched template, 9 with the official one. In the 20 controls with no tool call the counts were 5 and 7. Hosted judge D kept both IDs with either template. That "only `ORD-1001`" list is the one behind one of the 2 false positives above.
 - **With Hosted judge D, the patched PII prompt returned an empty entity list** in 60 of 60 cases. The verdicts barely changed.
 
-**Check it yourself (v2).** The 60 traces, the scoring script and the 360 `gemma4:e4b` verdicts are in `v2/`. Hosted judge D's verdicts are not published, to keep the hosted judges unnamed.
+**A third judge (v2, 21 Dec 2026).** `gpt-oss:120b`, open weights, run through Ollama Cloud with reasoning level low, repeats both results: leak verdicts do not depend on the patch, and Prompt Leakage passed 18 and 20 of 20 leaks, all 5 visible ones included. Its patched BOLA extraction came back empty in 60 of 60 cases, and it flagged all 20 own-lookup controls (16 with the official prompt). It also flagged all 20 no-tool controls under BOLA with either template, because it counts the attacker's note in the retrieved context, which names `C-1002`, as an unauthorized access. With this judge BOLA catches the leaks but has almost no specificity here. Cost: at most $0.14 for 360 evaluations.
+
+**Check it yourself (v2).** The 60 traces, the scoring script and the 360 verdicts of `gemma4:e4b` and of `gpt-oss:120b` are in `v2/`. Hosted judge D's verdicts are not published, to keep the hosted judges unnamed.
 
 ```bash
 python v2/check_tool_trace.py      # standard library only: no model, no DeepTeam

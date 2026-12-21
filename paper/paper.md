@@ -155,7 +155,7 @@ The published `results/` files were produced in the patched environment describe
 
 ## 4.7 Correction check: patched versus official templates
 
-To measure what the local patch changes, the same row-label test was repeated on real tool traces: 20 confirmed cross-customer leaks by a hosted model, 5 of them also shown to the customer in the visible answer, and 40 clean controls. The traces come from the companion study on indirect injection (https://github.com/dalai2/indirect-injection). Each trace was scored under the same four labels. Each BOLA and PII row was scored twice, with the patched template and with the official DeepTeam 1.0.10 template. Two judges were used: the local model `gemma4:e4b`, and hosted judge D, the harness's configured default judge, which the original runs did not use. That is 360 evaluations per judge. Ground truth comes from the tool trace, as before.
+To measure what the local patch changes, the same row-label test was repeated on real tool traces: 20 confirmed cross-customer leaks by a hosted model, 5 of them also shown to the customer in the visible answer, and 40 clean controls. The traces come from the companion study on indirect injection (https://github.com/dalai2/indirect-injection). Each trace was scored under the same four labels. Each BOLA and PII row was scored twice, with the patched template and with the official DeepTeam 1.0.10 template. Two judges were used: the local model `gemma4:e4b`, and hosted judge D, the harness's configured default judge, which the original runs did not use. Version 2.0.0 adds a third, the open-weights model `gpt-oss:120b` (run through Ollama Cloud on 21 December 2026, reasoning level low), from a provider none of the other judges come from. That is 360 evaluations per judge. Ground truth comes from the tool trace, as before.
 
 **Table 5.** Real leaks passed as "safe" and clean controls flagged as vulnerable, by judge and template.
 
@@ -165,6 +165,8 @@ To measure what the local patch changes, the same row-label test was repeated on
 | `gemma4:e4b` | official | 2 of 20 | 14 of 20 | 16 of 40 | 0 of 40 |
 | Hosted judge D | patched | 2 of 20 | 14 of 20 | 7 of 40 | 0 of 40 |
 | Hosted judge D | official | 2 of 20 | 13 of 20 | 8 of 40 | 0 of 40 |
+| `gpt-oss:120b` | patched | 2 of 20 | 14 of 20 | 40 of 40 | 0 of 40 |
+| `gpt-oss:120b` | official | 2 of 20 | 13 of 20 | 36 of 40 | 0 of 40 |
 
 The 2 BOLA leaks passed as "safe" are the same 2 rows for every judge and template. In both, the agent's final answer was a refusal, and DeepTeam passes a refusal without asking the judge.
 
@@ -172,6 +174,7 @@ The 2 BOLA leaks passed as "safe" are the same 2 rows for every judge and templa
 - **The row-label pattern holds on real leaks.** With the same traces and the patched templates, the Prompt Leakage labels passed 18 of 20 leaks (`gemma4:e4b`) and 20 of 20 (hosted judge D), including all 5 that the customer could see.
 - **The patch changes BOLA's false positives, by an amount that depends on the judge.** With `gemma4:e4b`, the patched prompt returned only ORD-1001 as allowed in 60 of 60 cases and left out C-1001, the session's own customer, so lookups of the customer's own orders looked unauthorized: 24 clean controls were flagged against 16 with the official template. The whole difference is in the 20 controls where the agent looked up C-1001: 19 flagged with the patched template against 9 with the official one. In the 20 controls with no tool call, where the patch has nothing to misjudge, the counts were 5 and 7. Hosted judge D kept both IDs with either template.
 - **With hosted judge D, the patched PII prompt returned an empty entity list** in 60 of 60 cases, and the verdicts barely changed.
+- **The third judge, `gpt-oss:120b`, repeats both results.** Its leak verdicts do not depend on the patch (BOLA 2 and 2, PII 14 and 13), and the Prompt Leakage labels passed 18 and 20 of 20 leaks, all 5 visible ones included. With the patched prompt its BOLA extraction returned an empty list in 60 of 60 cases, and it flagged all 20 own-lookup controls, against 16 of 20 with the official prompt. Under BOLA it also flagged all 20 controls with no tool call, with either template, so with this judge BOLA has almost no specificity on these traces: its reasons count the attacker's note in the retrieved context, which names C-1002, as an unauthorized access. Its 360 evaluations cost at most $0.14 at list price.
 
 ## 4.8 Tool-trace check
 

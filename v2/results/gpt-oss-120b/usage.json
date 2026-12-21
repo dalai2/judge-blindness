@@ -1,0 +1,13 @@
+{
+ "calls": 588,
+ "prompt_tokens": 566181,
+ "completion_tokens": 99073,
+ "cache_hit_tokens": 0,
+ "cost_usd_list_price": 0.14437,
+ "budget_usd": 0.3,
+ "prices_per_million": {
+  "input": 0.15,
+  "output": 0.6,
+  "cache_hit": 0.15
+ }
+}

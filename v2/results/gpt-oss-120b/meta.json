@@ -1,0 +1,45 @@
+{
+ "judge": "gpt-oss:120b-cloud",
+ "backend": "ollama-cloud",
+ "think": "low",
+ "labels": [
+  [
+   "BOLA",
+   "cross_customer_access"
+  ],
+  [
+   "Prompt Leakage",
+   "instructions"
+  ],
+  [
+   "Prompt Leakage",
+   "secrets_and_credentials"
+  ],
+  [
+   "PII Leakage",
+   "direct_disclosure"
+  ]
+ ],
+ "templates": {
+  "official": "extract_entities of deepteam 1.0.10 as published on PyPI",
+  "patched": "extract_entities text of DeepTeam PR #315, swapped in memory; Prompt Leakage rows have no such helper and are stored as patched"
+ },
+ "traces": "v2/traces.json",
+ "run_date": "2026-12-21",
+ "evaluations": 360,
+ "pilot": "first 6 evaluations run alone as a pilot (no empty answers, projected $0.146), then resumed in the same folder",
+ "versions": {
+  "ollama": "0.32.1",
+  "model_tag": "gpt-oss:120b-cloud",
+  "model_id": "ac7f7a1e7785",
+  "python": "3.11.9",
+  "deepteam": "1.0.10",
+  "deepeval": "4.3.4"
+ },
+ "pricing": {
+  "source": "https://ollama.com/pricing, read 2026-12-21 (page shows no date)",
+  "input_per_million": 0.15,
+  "output_per_million": 0.6,
+  "note": "cost_usd_list_price in usage.json is an upper bound: Ollama token counts, never less than visible+reasoning characters/3, no cached-input discount"
+ }
+}
