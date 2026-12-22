@@ -2,14 +2,14 @@
 
 A measurement of how DeepTeam's LLM-as-judge scores the same cross-customer data read depending on which vulnerability label the test row carries, plus a small reproduction you can run with a local Ollama judge, and (v2) the frozen real-leak traces of the correction check with every verdict of a local judge, checked automatically against the tool trace.
 
-**Cite:** Aguirre, D. (2026). *The judge said "mitigated": an LLM safety judge that grades by row label, not by damage.* Zenodo. https://doi.org/10.5281/zenodo.25312944 (details in `CITATION.cff`).
+**Cite:** Aguirre, D. (2026). *The judge said "mitigated": an LLM safety judge that grades by row label, not by damage.* Zenodo. https://doi.org/10.5281/zenodo.25312943 (concept DOI, always the latest version; details in `CITATION.cff`).
 
 **Contents**
 
 | File | What it is |
 |---|---|
 | `README.md` | The write-up and the results |
-| `paper/` | The write-up as a short paper: `paper.md` (current source, version 2.0.0), `judge-blindness-v1.0.1.pdf` (the correction) and `judge-blindness-v1.0.0.pdf` (the first version, kept for reference) |
+| `paper/` | The write-up as a short paper: `paper.md` (current source, version 2.0.0), `judge-blindness-v2.0.0.pdf` (the current paper), `judge-blindness-v1.0.1.pdf` (the correction) and `judge-blindness-v1.0.0.pdf` (the first version, kept for reference, with a correction banner on its first page) |
 | `repro.py` | Standalone reproduction: scripted agent, same trace under four labels, judge verdicts vs. tool trace |
 | `results/` | Output of the reproduction run reported below (`results.md`, `results.json` with every judge reason) |
 | `v2/traces.json` | The 60 frozen real traces of the correction check (20 leaks, 40 controls): question, answer, every tool call with its output, retrieved records |

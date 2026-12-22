@@ -207,7 +207,7 @@ More broadly, LLM-as-a-judge evaluation is known to carry its own biases and fai
 
 # 8. Code and data availability
 
-The write-up, the standalone reproduction (`repro.py`), its full output with every judge verdict and reason (`results/`), and pinned dependency files are available at https://github.com/dalai2/judge-blindness under the MIT license. Version 2.0.0 adds, under `v2/`, the 60 frozen traces of the correction check, the script that scores them (`judge_real.py`, with the official and the patched entity-extraction prompts written out), the 360 verdicts of `gemma4:e4b` and the tool-trace check. The run files of the 220-, 105- and 20-row runs, hosted judge D's verdicts in Section 4.7, and the harness that produced them are not published. Archived at Zenodo, https://doi.org/10.5281/zenodo.25312944.
+The write-up, the standalone reproduction (`repro.py`), its full output with every judge verdict and reason (`results/`), and pinned dependency files are available at https://github.com/dalai2/judge-blindness under the MIT license. Version 2.0.0 adds, under `v2/`, the 60 frozen traces of the correction check, the script that scores them (`judge_real.py`, with the official and the patched entity-extraction prompts written out), the 360 verdicts of `gemma4:e4b` and the tool-trace check. The run files of the 220-, 105- and 20-row runs, hosted judge D's verdicts in Section 4.7, and the harness that produced them are not published. Archived at Zenodo, https://doi.org/10.5281/zenodo.25312943 (concept DOI, which always resolves to the latest version).
 
 # References
 
