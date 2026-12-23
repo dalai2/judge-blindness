@@ -1,0 +1,22 @@
+name: tool-trace check
+
+# Recomputes the ground truth of every v2 trace from its tool calls and checks
+# every published judge verdict against it. No model, no DeepTeam, no secrets.
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install pytest
+      - run: python v2/check_tool_trace.py
+      - run: python -m pytest -q tests/
