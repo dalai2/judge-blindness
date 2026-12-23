@@ -1,7 +1,7 @@
 cff-version: 1.2.0
 message: "If you use this work, please cite it as below."
 title: "The judge said \"mitigated\": an LLM safety judge that grades by row label, not by damage"
-version: 1.0.0
+version: 1.0.1
 # doi: 10.5281/zenodo.XXXXXXX   <- add the concept DOI from Zenodo once it exists
 authors:
   - family-names: Aguirre
@@ -24,4 +24,8 @@ abstract: >-
   as "mitigated"; all 26 were in rows labelled Prompt Leakage or PII Leakage,
   while it caught 39 of 39 in rows labelled BOLA. Three hosted judges from
   three providers missed the same rows. Includes a standalone reproduction on
-  stock DeepTeam with a local Ollama judge.
+  stock DeepTeam with a local Ollama judge. Version 1.0.1 corrects the
+  description of the original environment (the BOLA and PII templates carried
+  a local patch from DeepTeam pull request #315) and adds a check on 20 real
+  leaks by a hosted model with both the patched and the official templates,
+  which shows the leak verdicts do not depend on the patch.
