@@ -2,7 +2,7 @@
 
 A measurement of how DeepTeam's LLM-as-judge scores the same cross-customer data read depending on which vulnerability label the test row carries, plus a small reproduction you can run with a local Ollama judge, and (v2) the frozen real-leak traces of the correction check with every verdict of two judges, `gemma4:e4b` (local) and `gpt-oss:120b`, checked automatically against the tool trace.
 
-**Cite:** Aguirre, D. (2026). *The judge said "mitigated": an LLM safety judge that grades by row label, not by damage.* Zenodo. https://doi.org/10.5281/zenodo.25312943 (concept DOI, always the latest version; details in `CITATION.cff`). To pin an exact version, use that version's own DOI, listed on its Zenodo record.
+**Cite:** Aguirre, D. (2026). *The judge said "mitigated": an LLM safety judge that grades by row label, not by damage.* Zenodo. https://doi.org/10.5281/zenodo.25312943 (concept DOI, always the latest version; details in `CITATION.cff`). To pin this version, 2.0.0, cite https://doi.org/10.5281/zenodo.25676846.
 
 **Contents**
 
