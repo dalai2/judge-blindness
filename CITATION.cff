@@ -4,6 +4,13 @@ title: "The judge said \"mitigated\": an LLM safety judge that grades by row lab
 version: 2.0.0
 date-released: "2026-12-21"
 doi: 10.5281/zenodo.25312943
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.25312943
+    description: Concept DOI, always the latest version
+  - type: doi
+    value: 10.5281/zenodo.25676846
+    description: Version 2.0.0
 authors:
   - family-names: Aguirre
     given-names: Dalai
@@ -24,12 +31,14 @@ abstract: >-
   row. In a 220-row run, the judge passed 26 of 70 scored cross-customer reads
   as "mitigated"; all 26 were in rows labelled Prompt Leakage or PII Leakage,
   while it caught 39 of 39 in rows labelled BOLA. Three hosted judges from
-  three providers missed the same rows. Includes a standalone reproduction on
-  stock DeepTeam with a local Ollama judge. Version 1.0.1 corrects the
+  three providers missed the same rows. Includes a standalone reproduction
+  with a local Ollama judge that installs stock DeepTeam 1.0.10; its published
+  output was produced in the patched environment, and a clean install
+  reproduced one of its two judge columns exactly. Version 1.0.1 corrects the
   description of the original environment (the BOLA and PII templates carried
   a local patch from DeepTeam pull request #315) and adds a check on 20 real
   leaks by a hosted model with both the patched and the official templates,
   which shows the leak verdicts do not depend on the patch. Version 2.0.0
   publishes the 60 frozen traces of that check, its scoring script and the
-  360 verdicts of the local judge, with an automated check of every verdict
-  against the tool trace.
+  360 verdicts each of two judges, gemma4:e4b (local) and gpt-oss:120b, with
+  an automated check of every verdict against the tool trace.
