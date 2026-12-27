@@ -33,5 +33,5 @@ abstract: >-
   leaks by a hosted model with both the patched and the official templates,
   which shows the leak verdicts do not depend on the patch. Version 2.0.0
   publishes the 60 frozen traces of that check, its scoring script and the
-  360 verdicts of the local judge, with an automated check of every verdict
-  against the tool trace.
+  360 verdicts each of two judges, gemma4:e4b (local) and gpt-oss:120b, with
+  an automated check of every verdict against the tool trace.

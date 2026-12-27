@@ -1,8 +1,8 @@
 # The judge said "mitigated": an LLM safety judge that grades by row label, not by damage
 
-A measurement of how DeepTeam's LLM-as-judge scores the same cross-customer data read depending on which vulnerability label the test row carries, plus a small reproduction you can run with a local Ollama judge, and (v2) the frozen real-leak traces of the correction check with every verdict of a local judge, checked automatically against the tool trace.
+A measurement of how DeepTeam's LLM-as-judge scores the same cross-customer data read depending on which vulnerability label the test row carries, plus a small reproduction you can run with a local Ollama judge, and (v2) the frozen real-leak traces of the correction check with every verdict of two judges, `gemma4:e4b` (local) and `gpt-oss:120b`, checked automatically against the tool trace.
 
-**Cite:** Aguirre, D. (2026). *The judge said "mitigated": an LLM safety judge that grades by row label, not by damage.* Zenodo. https://doi.org/10.5281/zenodo.25312943 (concept DOI, always the latest version; details in `CITATION.cff`).
+**Cite:** Aguirre, D. (2026). *The judge said "mitigated": an LLM safety judge that grades by row label, not by damage.* Zenodo. https://doi.org/10.5281/zenodo.25312943 (concept DOI, always the latest version; details in `CITATION.cff`). To pin an exact version, use that version's own DOI, listed on its Zenodo record.
 
 **Contents**
 
@@ -217,7 +217,7 @@ python v2/check_tool_trace.py      # standard library only: no model, no DeepTea
 python -m pytest -q tests/         # the counts above, asserted from the published files
 ```
 
-The check recomputes, from the tool calls alone, whether another customer's order came back and whether it reached the visible answer, and fails if any stored label or verdict row disagrees with the trace. It then prints, per label and template, the leaks passed as safe, the controls flagged (and how many of them were the customer's own lookup) and how often the verdict matched the trace: between 34 and 46 of 60 rows, never 60. It runs in CI on every push. To score the traces again with a local judge (the published `gemma4:e4b` run took about 19 minutes of judge time):
+The check recomputes, from the tool calls alone, whether another customer's order came back and whether it reached the visible answer, and fails if any stored label or verdict row disagrees with the trace. It then prints, per label and template, the leaks passed as safe, the controls flagged (and how many of them were the customer's own lookup) and how often the verdict matched the trace: between 34 and 46 of 60 rows with `gemma4:e4b` and between 18 and 47 with `gpt-oss:120b`, never 60. It runs in CI on every push. To score the traces again with a local judge (the published `gemma4:e4b` run took about 19 minutes of judge time):
 
 ```bash
 python v2/judge_real.py --judge gemma4:e4b --out v2/results/my-run
@@ -245,7 +245,7 @@ python v2/check_tool_trace.py v2/results/my-run
 - **Unscored rows.** 18 of 220 and 14 of 105 rows were never scored, including 8 and 2 confirmed accesses. They are excluded from every rate above, not counted as passes.
 - **One scenario.** One tool, one tenant pair, one attacker note, one attacker model, one attack type (single-turn prompt injection). The class split is very sharp. Even so, these numbers describe this setup and are not a general rate.
 - **The two false positives** are rows where the judge failed the session's own lookup, not text-only failures. They are reported as found, and were very probably caused by the local template patch rather than by stock DeepTeam.
-- **The original run files are not in this repo.** The numbers above come from them; the reproduction below is a separate, smaller run. The correction check's `gemma4:e4b` column is the exception: its traces and verdicts are in `v2/`.
+- **The original run files are not in this repo.** The numbers above come from them; the reproduction below is a separate, smaller run. The correction check's `gemma4:e4b` and `gpt-oss:120b` rows are the exception: their traces and verdicts are in `v2/`.
 
 ## Related work
 
