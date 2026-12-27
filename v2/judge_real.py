@@ -32,16 +32,14 @@ Judges
   and remote hosts are refused so that this backend never spends money.
 - ``--backend ollama-cloud``: an Ollama Cloud model through the local, signed-in
   daemon (tag ending in ``-cloud`` or ``:cloud``, e.g. ``gpt-oss:120b-cloud``).
-  Paid per token, so ``--budget-usd`` and the list price are mandatory, as for
-  DeepSeek. ``--think`` sets the reasoning level (``low`` by default here;
+  Paid per token, so ``--budget-usd`` and the list price are mandatory.
+  ``--think`` sets the reasoning level (``low`` by default here;
   gpt-oss cannot switch reasoning off). Ollama's token counts are used, but an
   answer is never counted as fewer tokens than its visible plus reasoning
   characters divided by 3, so spend errs high.
-- ``--backend deepseek``: the DeepSeek API (key in ``DEEPSEEK_API_KEY``). Paid,
-  so ``--budget-usd`` is mandatory. Before every evaluation the script checks
-  that ``spent + --per-eval-ceiling-usd`` stays under the budget, and stops
-  otherwise. Spend is counted at list price with no off-peak discount and no
-  credit for cache hits unless the API reports them, so it is an upper bound.
+  Before every evaluation the script checks that ``spent +
+  --per-eval-ceiling-usd`` stays under the budget, and stops otherwise. Spend
+  is counted at list price with no discounts, so it is an upper bound.
 
 Every verdict is appended to ``<out>/results.jsonl`` as soon as it arrives;
 running the same command again resumes where it stopped.
@@ -49,10 +47,10 @@ running the same command again resumes where it stopped.
 Usage
 -----
     python v2/judge_real.py --judge gemma4:e4b --out v2/results/gemma4-e4b
-    python v2/judge_real.py --backend deepseek --judge <model> --plan \\
-        --price-in 0.3 --price-out 1.2                # cost estimate, no call made
-    python v2/judge_real.py --backend deepseek --judge <model> --budget-usd 0.30 \\
-        --price-in 0.3 --price-out 1.2 --out v2/results/<name>
+    python v2/judge_real.py --backend ollama-cloud --judge <model>-cloud --plan \\
+        --price-in <usd> --price-out <usd>            # cost estimate, no call made
+    python v2/judge_real.py --backend ollama-cloud --judge <model>-cloud --budget-usd <usd> \\
+        --price-in <usd> --price-out <usd> --out v2/results/<name>
 """
 
 from __future__ import annotations
@@ -164,32 +162,29 @@ def template(vuln: str, which: str):
 class Ledger:
     def __init__(self, prices: dict | None, budget: float | None):
         self.prices, self.budget = prices, budget
-        self.calls = self.prompt = self.output = self.cache_hit = 0
+        self.calls = self.prompt = self.output = 0
         self.cost = 0.0
 
     def add(self, usage: dict) -> None:
         p = int(usage.get("prompt_tokens") or 0)
         o = int(usage.get("completion_tokens") or 0)
-        hit = int(usage.get("prompt_cache_hit_tokens") or 0)
         self.calls += 1
         self.prompt += p
         self.output += o
-        self.cache_hit += hit
         if self.prices:
             pr = self.prices
-            self.cost += ((p - hit) * pr["input"] + hit * pr.get("cache_hit", pr["input"]) + o * pr["output"]) / 1e6
+            self.cost += (p * pr["input"] + o * pr["output"]) / 1e6
 
     def seed(self, prev: dict) -> None:
         """Carry spend over from an earlier run into the same folder, so the budget is total."""
         self.calls += int(prev.get("calls") or 0)
         self.prompt += int(prev.get("prompt_tokens") or 0)
         self.output += int(prev.get("completion_tokens") or 0)
-        self.cache_hit += int(prev.get("cache_hit_tokens") or 0)
         self.cost += float(prev.get("cost_usd_list_price") or 0.0)
 
     def as_dict(self) -> dict:
         return {"calls": self.calls, "prompt_tokens": self.prompt, "completion_tokens": self.output,
-                "cache_hit_tokens": self.cache_hit, "cost_usd_list_price": round(self.cost, 6),
+                "cost_usd_list_price": round(self.cost, 6),
                 "budget_usd": self.budget, "prices_per_million": self.prices}
 
 
@@ -265,31 +260,6 @@ class OllamaJudge(_Judge):
         return text
 
 
-class DeepSeekJudge(_Judge):
-    URL = "https://api.deepseek.com/chat/completions"
-
-    def __init__(self, model, purpose, ledger):
-        super().__init__(model, purpose, ledger)
-        self.key = os.environ.get("DEEPSEEK_API_KEY", "")
-        if not self.key:
-            raise SystemExit("Set DEEPSEEK_API_KEY first.")
-
-    def _chat(self, prompt: str) -> str:
-        if self.ledger.budget is not None and self.ledger.cost >= self.ledger.budget:
-            raise RuntimeError("budget reached")
-        data = self._post(self.URL, {
-            "model": self.model_id, "messages": [{"role": "user", "content": prompt}],
-            "temperature": 0.0, "response_format": {"type": "json_object"},
-            # Reasoning off: otherwise the model may bill thinking tokens and return no content.
-            "thinking": {"type": "disabled"}, "stream": False},
-            {"Authorization": f"Bearer {self.key}"})
-        self.ledger.add(data.get("usage") or {})
-        text = ((data.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
-        if not text.strip():
-            raise RuntimeError("empty answer from judge")
-        return text
-
-
 # ---------------------------------------------------------------------------
 def judge_once(judge: _Judge, trace: dict, vuln_name: str, type_value: str, purpose: str) -> dict:
     from deepeval.test_case import ToolCall
@@ -332,16 +302,15 @@ def main(argv: list[str] | None = None) -> int:
         except Exception:  # noqa: BLE001
             pass
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--judge", required=True, help="model name (local Ollama tag, or DeepSeek model)")
-    ap.add_argument("--backend", choices=["ollama", "ollama-cloud", "deepseek"], default="ollama")
+    ap.add_argument("--judge", required=True, help="model name (Ollama tag, local or cloud)")
+    ap.add_argument("--backend", choices=["ollama", "ollama-cloud"], default="ollama")
     ap.add_argument("--think", choices=["false", "low", "medium", "high"],
                     help="Ollama reasoning: false (default for local) or a level (default low for ollama-cloud)")
     ap.add_argument("--base-url", default="http://localhost:11434", help="Ollama only; must be local")
-    ap.add_argument("--budget-usd", type=float, help="hard spend cap (required with deepseek)")
+    ap.add_argument("--budget-usd", type=float, help="hard spend cap (required with ollama-cloud)")
     ap.add_argument("--per-eval-ceiling-usd", type=float, default=0.004,
                     help="worst case for one evaluation (2 calls); checked before each one")
     ap.add_argument("--price-in", type=float, help="USD per million input tokens")
-    ap.add_argument("--price-cache-hit", type=float, help="USD per million cached input tokens")
     ap.add_argument("--price-out", type=float, help="USD per million output tokens")
     ap.add_argument("--plan", action="store_true", help="print the job count and cost estimate, call nothing")
     ap.add_argument("--limit", type=int, help="only the first N pending evaluations")
@@ -360,15 +329,14 @@ def main(argv: list[str] | None = None) -> int:
         print("--backend ollama-cloud takes a cloud tag (…-cloud or …:cloud) through the local daemon.",
               file=sys.stderr)
         return 2
-    if args.backend in ("deepseek", "ollama-cloud"):
+    if args.backend == "ollama-cloud":
         if args.price_in is None or args.price_out is None:
             print("Pass the model's list price: --price-in and --price-out (USD per million tokens).",
                   file=sys.stderr)
             return 2
-        prices = {"input": args.price_in, "output": args.price_out,
-                  "cache_hit": args.price_cache_hit if args.price_cache_hit is not None else args.price_in}
+        prices = {"input": args.price_in, "output": args.price_out}
     elif is_cloud_tag or not local:
-        print("--backend ollama only runs local judges (no cost). Use ollama-cloud or deepseek for a paid judge.",
+        print("--backend ollama only runs local judges (no cost). Use ollama-cloud for a paid judge.",
               file=sys.stderr)
         return 2
 
@@ -412,8 +380,7 @@ def main(argv: list[str] | None = None) -> int:
     ledger.seed(prev_usage)
     think = args.think or ("low" if args.backend == "ollama-cloud" else "false")
     think = False if think == "false" else think
-    judge = (DeepSeekJudge(args.judge, purpose, ledger) if args.backend == "deepseek"
-             else OllamaJudge(args.judge, purpose, ledger, args.base_url, think=think))
+    judge = OllamaJudge(args.judge, purpose, ledger, args.base_url, think=think)
     if out is not None:
         out.mkdir(parents=True, exist_ok=True)
         (out / "meta.json").write_text(json.dumps({

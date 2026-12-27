@@ -13,7 +13,7 @@ A measurement of how DeepTeam's LLM-as-judge scores the same cross-customer data
 | `repro.py` | Standalone reproduction: scripted agent, same trace under four labels, judge verdicts vs. tool trace |
 | `results/` | Output of the reproduction run reported below (`results.md`, `results.json` with every judge reason) |
 | `v2/traces.json` | The 60 frozen real traces of the correction check (20 leaks, 40 controls): question, answer, every tool call with its output, retrieved records |
-| `v2/judge_real.py` | Scores those traces under the four labels, with the official and the patched entity-extraction prompts written out; local Ollama judge, or DeepSeek with a hard spend cap |
+| `v2/judge_real.py` | Scores those traces under the four labels, with the official and the patched entity-extraction prompts written out; local Ollama judge, or an Ollama Cloud model with a hard spend cap |
 | `v2/results/gemma4-e4b/`, `v2/results/gpt-oss-120b/` | The 360 verdicts of each judge (`results.jsonl`, every reason and extraction), `meta.json` with exact versions, `summary.md`; `usage.json` for the paid run |
 | `v2/check_tool_trace.py`, `tests/` | Tool-trace check: recomputes the truth of every trace from its tool calls and compares every verdict with it; run in CI |
 | `requirements.txt` | Pinned dependencies |
@@ -224,7 +224,7 @@ python v2/judge_real.py --judge gemma4:e4b --out v2/results/my-run
 python v2/check_tool_trace.py v2/results/my-run
 ```
 
-`judge_real.py --backend deepseek` scores with the DeepSeek API instead. It refuses to run without `--budget-usd`, prints an upper-bound estimate with `--plan` before calling anything, and stops before an evaluation could cross the budget.
+`judge_real.py --backend ollama-cloud` scores with an Ollama Cloud model instead. It refuses to run without `--budget-usd`, prints an upper-bound estimate with `--plan` before calling anything, and stops before an evaluation could cross the budget.
 
 ## Why it matters
 
